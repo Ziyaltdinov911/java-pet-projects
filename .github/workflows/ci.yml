@@ -1,0 +1,50 @@
+name: Java CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: pet_projects
+          POSTGRES_USER: pet_user
+          POSTGRES_PASSWORD: pet_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pet_user -d pet_projects"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DB_URL: jdbc:postgresql://localhost:5432/pet_projects
+      DB_USER: pet_user
+      DB_PASSWORD: pet_password
+      APP_BASE_URL: http://localhost:8080
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Run service integration tests
+        run: mvn -B -f rest-service/pom.xml test
+      - name: Start REST service
+        run: |
+          nohup mvn -B -f rest-service/pom.xml spring-boot:run -Dspring-boot.run.profiles=test > /tmp/task-api.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl --fail --silent http://localhost:8080/api/health; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/task-api.log
+          exit 1
+      - name: Run separate API tests
+        run: mvn -B -f api-tests/pom.xml test

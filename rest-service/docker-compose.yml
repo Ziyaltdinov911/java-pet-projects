@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: task-crud-postgres
+    environment:
+      POSTGRES_DB: pet_projects
+      POSTGRES_USER: pet_user
+      POSTGRES_PASSWORD: pet_password
+    ports:
+      - "5433:5432"
+    volumes:
+      - task-crud-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pet_user -d pet_projects"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  task-crud-postgres-data:
